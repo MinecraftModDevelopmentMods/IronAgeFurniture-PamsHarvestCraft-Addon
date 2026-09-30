@@ -1,0 +1,11 @@
+[
+  {
+    "modid": "iafphcaddon",
+    "name": "Iron Age Furniture: Pam's HarvestCraft Add-on",
+    "description": "Surface display and optional brewing compatibility for Pam's HarvestCraft.",
+    "version": "${version}",
+    "mcversion": "${mcversion}",
+    "authorList": ["SkyBlade1978", "FoxNekitsune"],
+    "dependencies": ["ironagefurniture", "harvestcraft"]
+  }
+]

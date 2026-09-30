@@ -1,0 +1,166 @@
+import org.gradle.jvm.toolchain.JvmVendorSpec
+
+plugins {
+    id 'java'
+    id 'eclipse'
+    id 'maven-publish'
+    id 'net.minecraftforge.renamer' version '1.1.5'
+    id 'net.minecraftforge.gradle' version '7.0.34'
+}
+
+group = project.mod_group
+version = project.mod_version
+base.archivesName = project.mod_archive_name
+
+def parts = project.mod_version.toString().tokenize('.')
+if (parts.size() != 4 || parts[3] != '110021') {
+    throw new GradleException('The 1.10 addon requires a four-part .110021 version')
+}
+if (GradleVersion.current() != GradleVersion.version('9.6.1')
+        || !JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_17)) {
+    throw new GradleException('Use the checked-in Gradle 9.6.1 wrapper on Java 17 or newer')
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(8)
+    toolchain.vendor = JvmVendorSpec.ADOPTIUM
+    withSourcesJar()
+    withJavadocJar()
+}
+tasks.withType(JavaCompile).configureEach {
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+    options.encoding = 'UTF-8'
+    options.compilerArgs.addAll(['-proc:none'])
+}
+tasks.withType(Javadoc).configureEach {
+    failOnError = false
+    options.encoding = 'UTF-8'
+    options.addStringOption('Xdoclint:none', '-quiet')
+}
+tasks.withType(AbstractArchiveTask).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+
+minecraft {
+    mappings channel: project.mapping_channel, version: project.mapping_version
+    runs {
+        configureEach { workingDir.convention layout.projectDirectory.dir('run') }
+        register('client')
+        register('server') { args '--nogui' }
+    }
+}
+
+// Forge 1.10 requires one development classpath root for classes and assets.
+def forge10DevelopmentOutput = layout.buildDirectory.dir('forge10-development/main')
+def syncForge10DevelopmentResources = tasks.register('syncForge10DevelopmentResources', Sync) {
+    dependsOn tasks.named('classes')
+    from tasks.named('compileJava', JavaCompile).flatMap { it.destinationDirectory }
+    from sourceSets.main.output.resourcesDir
+    into forge10DevelopmentOutput
+}
+tasks.configureEach {
+    if (name == 'runClient' || name == 'runServer') {
+        dependsOn syncForge10DevelopmentResources
+        doFirst {
+            Set<File> splitMainOutputs = [
+                tasks.named('compileJava', JavaCompile).get().destinationDirectory.get().asFile,
+                sourceSets.main.output.resourcesDir
+            ] as Set<File>
+            classpath = files(forge10DevelopmentOutput, classpath.filter {
+                !splitMainOutputs.contains(it)
+            })
+        }
+    }
+}
+
+repositories {
+    minecraft.mavenizer(it)
+    maven fg.forgeMaven
+    maven fg.minecraftLibsMaven
+    mavenCentral()
+}
+
+def iafJar = providers.gradleProperty('iafDeobfJar').orElse(
+    '../../.worktrees/iaf110-phase5-surface/build/libs-dev/iron-age-furniture-0.5.0.110021-deobf.jar')
+def iabJar = providers.gradleProperty('iabDeobfJar').orElse(
+    '../../IAB110/IronAgeBrewing/build/libs-dev/iron-age-brewing-0.1.0.110021-deobf.jar')
+def harvestCraftJar = providers.gradleProperty('harvestCraftJar').orElse(
+    "../../../MinecraftMineralogy/1 Sylvester/mods/Pam's+HarvestCraft+1.10.2j.jar")
+
+dependencies {
+    implementation minecraft.dependency("net.minecraftforge:forge:${project.minecraft_version}-${project.forge_version}")
+    compileOnly files(iafJar.map { file(it) })
+    compileOnly files(iabJar.map { file(it) })
+    compileOnly files(harvestCraftJar.map { file(it) })
+    testImplementation 'junit:junit:4.13.2'
+}
+
+tasks.named('processResources', ProcessResources) {
+    inputs.property('version', project.version)
+    filesMatching('mcmod.info') { expand version: project.version, mcversion: project.minecraft_version }
+}
+tasks.named('jar', Jar) {
+    archiveClassifier = 'deobf'
+    destinationDirectory = layout.buildDirectory.dir('libs-dev')
+    manifest { attributes('Implementation-Title': project.mod_name,
+            'Implementation-Version': project.version,
+            'Maven-Artifact': "${project.group}:${project.mod_archive_name}:${project.version}") }
+}
+renamer.classes(tasks.named('jar', Jar)) {
+    map.from minecraft.dependency.toSrgFile
+    archiveClassifier = null
+    output = layout.buildDirectory.file("libs/${project.mod_archive_name}-${project.version}.jar")
+}
+
+tasks.register('verifyDevelopmentDependencies') {
+    doLast {
+        [iafJar.get(), iabJar.get(), harvestCraftJar.get()].each {
+            if (!file(it).isFile()) throw new GradleException("Missing development dependency: ${it}")
+        }
+        def md = java.security.MessageDigest.getInstance('SHA-256')
+        file(harvestCraftJar.get()).withInputStream { input ->
+            byte[] buffer = new byte[8192]
+            int n
+            while ((n = input.read(buffer)) >= 0) if (n > 0) md.update(buffer, 0, n)
+        }
+        String actual = md.digest().collect { String.format('%02X', it & 0xFF) }.join('')
+        if (!actual.equalsIgnoreCase(project.harvestcraft_fixture_sha256.toString()))
+            throw new GradleException('HarvestCraft fixture checksum mismatch')
+    }
+}
+tasks.named('compileJava').configure { dependsOn tasks.named('verifyDevelopmentDependencies') }
+
+tasks.register('auditArtifacts') {
+    dependsOn tasks.named('renameJar'), tasks.named('sourcesJar'), tasks.named('javadocJar')
+    doLast {
+        def publicDir = layout.buildDirectory.dir('libs').get().asFile
+        Set<String> expected = [
+            "${project.mod_archive_name}-${project.mod_version}.jar",
+            "${project.mod_archive_name}-${project.mod_version}-sources.jar",
+            "${project.mod_archive_name}-${project.mod_version}-javadoc.jar"
+        ] as Set
+        Set<String> actual = (publicDir.listFiles() ?: [] as File[]).findAll { it.isFile() }*.name as Set
+        if (actual != expected) throw new GradleException("Unexpected public artifacts: ${actual}")
+        def runtime = new java.util.zip.ZipFile(new File(publicDir,
+            "${project.mod_archive_name}-${project.mod_version}.jar"))
+        try {
+            Set<String> names = runtime.entries().collect { it.name } as Set
+            if (!names.contains('zone/moddev/mc/iafphcaddon/IafPhcAddon.class')
+                    || !names.contains('mcmod.info'))
+                throw new GradleException('Addon entry point or metadata missing')
+            if (names.any { it.startsWith('zone/moddev/mc/ironagefurniture/')
+                    || it.startsWith('zone/moddev/mc/ironagebrewing/')
+                    || it.startsWith('com/pam/') || it.startsWith('assets/harvestcraft/') })
+                throw new GradleException('Parent or HarvestCraft content bundled in addon JAR')
+            runtime.entries().findAll { it.name.endsWith('.class') }.each { entry ->
+                byte[] bytes = runtime.getInputStream(entry).withCloseable { it.readNBytes(8) }
+                int major = ((bytes[6] & 0xFF) << 8) | (bytes[7] & 0xFF)
+                if (major != 52) throw new GradleException("Non-Java-8 class: ${entry.name}")
+            }
+        } finally { runtime.close() }
+        new groovy.json.JsonSlurper().parse(file('src/main/resources/mcmod.info'))
+    }
+}
+tasks.named('check').configure { dependsOn tasks.named('auditArtifacts') }
