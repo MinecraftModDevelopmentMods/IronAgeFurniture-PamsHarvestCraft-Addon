@@ -1,10 +1,5 @@
 package zone.moddev.mc.iafphcaddon;
 
-import zone.moddev.mc.skysfurniturecore.api.surface.SurfaceContentRegistry;
-import zone.moddev.mc.skysfurniturecore.api.surface.SurfaceSetting.Category;
-
-import net.minecraft.item.Item;
-import net.minecraftforge.fml.common.FMLLog;
 import net.minecraftforge.fml.common.Loader;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.Mod.EventHandler;
@@ -20,24 +15,14 @@ public final class IafPhcAddon {
 		serverSide = "zone.moddev.mc.iafphcaddon.CommonProxy")
 	public static CommonProxy proxy;
 
-	@EventHandler public void init(FMLInitializationEvent event) {
-		registerSurfaceFood("applepieitem", Category.MEAL, 0.42D, 0.20D);
-		registerSurfaceFood("carrotcakeitem", Category.MEAL, 0.42D, 0.20D);
-		registerSurfaceFood("cheeseburgeritem", Category.MEAL, 0.38D, 0.24D);
-		registerSurfaceFood("applejuiceitem", Category.BOTTLE, 0.20D, 0.55D);
-		registerSurfaceFood("grapejuiceitem", Category.BOTTLE, 0.20D, 0.55D);
+	@EventHandler
+	public void init(FMLInitializationEvent event) {
+		HarvestCraftDisplays.register();
 		proxy.init();
-		if (Loader.isModLoaded("ironagebrewing")) BrewingBridge.register();
-	}
 
-	private static void registerSurfaceFood(String name, Category category, double width, double height) {
-		Item item = Item.getByNameOrId("harvestcraft:" + name);
-		if (item == null) {
-			FMLLog.warning("[iafphcaddon] HarvestCraft item %s is unavailable; surface display skipped", name);
-			return;
+		if (Loader.isModLoaded("ironagebrewing")) {
+			BrewingBridge.register();
 		}
-		SurfaceContentRegistry.register(item,
-			stack -> new SurfaceContentRegistry.Descriptor(category, width, height));
 	}
 
 	/** Kept out of the outer class's loading path when the brewing addon is absent. */

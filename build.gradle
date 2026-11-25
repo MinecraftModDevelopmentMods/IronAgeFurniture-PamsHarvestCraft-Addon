@@ -109,6 +109,7 @@ dependencies {
     compileOnly files(iabJar.map { file(it) })
     add('harvestCraftFixture', 'curse.maven:pams-harvestcraft-221857:2428363')
     testImplementation 'junit:junit:4.13.2'
+    testImplementation files(coreJar.map { file(it) })
 }
 
 tasks.named('processResources', ProcessResources) {
@@ -163,9 +164,14 @@ tasks.register('auditArtifacts') {
         try {
             Set<String> names = runtime.entries().collect { it.name } as Set
             if (!names.contains('zone/moddev/mc/iafphcaddon/IafPhcAddon.class')
-                    || !names.contains('mcmod.info'))
+                    || !names.contains('mcmod.info')
+                    || !names.contains('assets/iafphcaddon/textures/blocks/food_white.png'))
                 throw new GradleException('Addon entry point or metadata missing')
+            def material = javax.imageio.ImageIO.read(file('src/main/resources/assets/iafphcaddon/textures/blocks/food_white.png'))
+            if (material == null || material.width != 16 || material.height != 16)
+                throw new GradleException('Food material must support the four vanilla mipmap levels')
             if (names.any { it.startsWith('zone/moddev/mc/ironagefurniture/')
+                    || it.startsWith('zone/moddev/mc/skysfurniturecore/')
                     || it.startsWith('zone/moddev/mc/ironagebrewing/')
                     || it.startsWith('com/pam/') || it.startsWith('assets/harvestcraft/') })
                 throw new GradleException('Parent or HarvestCraft content bundled in addon JAR')

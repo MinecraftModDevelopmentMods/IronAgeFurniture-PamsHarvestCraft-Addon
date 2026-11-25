@@ -13,3 +13,34 @@ is present.
 Run `gradlew check build javadoc auditArtifacts` to produce and audit the
 runtime, sources and Javadoc JARs. No CurseForge project ID, release or
 public artwork is assigned to this candidate.
+
+## Furniture displays
+
+The addon describes HarvestCraft's food registry without depending on HarvestCraft Java classes. Raw fruit, vegetables,
+nuts, seeds, grains and selected dry ingredients share the shelf layouts with portable produce trays. Shelves and trays
+accept one item per click and keep each batch's exact item data. Closed fluid barrels remain unchanged; putting eligible
+dry goods into an empty upright barrel opens it for bulk storage. Capacities are 128 for larger produce and raw fish/meat,
+256 for berries, nuts and dry ingredients, and 512 for grain and planting seeds. A barrel holds one matching batch.
+Seeds and grain use a continuous granular barrel fill that rises with the stored amount, with small kernels resting on
+the fill. They do not use the widely spaced layers intended for whole vegetables. Rice uses a pale grain colour.
+
+Shelf quantities follow the model: nine round fruits, six portions of roots/berries/nuts/grain, fifteen slender vegetables
+or leafy cuttings, three fish, two meat portions, five loaves, six cookies or donuts, six muffins, four small pastries, or two
+ordinary meals, pies, whole cakes and jars. Pizza and large roast platters occupy one place. Whole large fruit uses two
+places. Drinks retain the eight-place bottle shelf and its picker, including existing apple/grape juice saves.
+Prepared meals and drinks do not go into produce trays or dry-goods barrels.
+
+The prepared-food geometry from the v1.0 donor is split into baked foods, plated meals, containers, pantry ingredients and shared cuboid/colour
+helpers. Pastry folds, crusts, cake layers, frosting, noodles, meat, vegetables and fillings are modelled in 3D. Item icons
+are never pasted onto food surfaces. Raw produce can use runtime sprite colours; no HarvestCraft textures or source are
+shipped in the addon. Geometry is cached per item and supplies the interaction bounds, with opaque and glass parts batched
+separately. Ordinary inventory icons and HarvestCraft recipes are unchanged.
+
+HarvestCraft's placeable cake items are registered alongside its food-item cake forms. Both use the same two-place whole
+cake layout. Previously stocked rows are kept visible and retrievable when a refined display lowers the new-item capacity;
+they do not lose their contents on reload, and refill follows the new limit.
+
+From the IAF checkout, run `gradlew preparePhase5Eclipse` and select `Phase5-furniture-harvestcraft-client` to test without
+Brewing, or `Phase5-furniture-brewing-harvestcraft-client` to include Brewing. The corresponding server profiles are isolated.
+The automated fixture writes `harvestcraft-display-audit.tsv` with every covered item, layout and capacity, and captures
+ten shelf galleries plus the filled produce racks and barrels in a disposable world.
