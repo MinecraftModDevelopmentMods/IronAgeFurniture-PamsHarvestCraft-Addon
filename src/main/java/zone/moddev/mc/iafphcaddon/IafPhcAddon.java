@@ -1,7 +1,7 @@
 package zone.moddev.mc.iafphcaddon;
 
-import zone.moddev.mc.ironagefurniture.api.surface.SurfaceContentRegistry;
-import zone.moddev.mc.ironagefurniture.api.surface.SurfaceSetting.Category;
+import zone.moddev.mc.skysfurniturecore.api.surface.SurfaceContentRegistry;
+import zone.moddev.mc.skysfurniturecore.api.surface.SurfaceSetting.Category;
 
 import net.minecraft.item.Item;
 import net.minecraftforge.fml.common.FMLLog;

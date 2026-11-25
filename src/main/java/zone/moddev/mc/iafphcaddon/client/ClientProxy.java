@@ -1,8 +1,8 @@
 package zone.moddev.mc.iafphcaddon.client;
 
 import zone.moddev.mc.iafphcaddon.CommonProxy;
-import zone.moddev.mc.ironagefurniture.client.render.SurfaceRenderContext;
-import zone.moddev.mc.ironagefurniture.client.render.SurfaceRenderRegistry;
+import zone.moddev.mc.skysfurniturecore.client.render.SurfaceRenderContext;
+import zone.moddev.mc.skysfurniturecore.client.render.SurfaceRenderRegistry;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
