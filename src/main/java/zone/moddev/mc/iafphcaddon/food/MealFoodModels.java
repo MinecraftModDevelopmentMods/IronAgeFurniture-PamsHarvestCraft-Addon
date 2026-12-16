@@ -114,7 +114,7 @@ final class MealFoodModels extends FoodModelBuilder {
 		} else if (containsAny(itemName, "taco", "burrito", "quesadilla", "fajita", "nachos",
 				"nachoes", "tostada", "enchilada", "poppers", "tortilla", "wrap")) {
 			renderWrapPlateFood(itemName);
-		} else if (containsAny(itemName, "pasta", "spaghetti", "spagetti", "lasagna", "chowmein",
+		} else if (containsAny(itemName, "pasta", "noodlesitem", "spaghetti", "spagetti", "lasagna", "chowmein",
 				"lomein", "macitem", "broccolimac")) {
 			renderPastaPlateFood(itemName);
 		} else if (containsAny(itemName, "sushi", "futomaki", "californiaroll", "dimsum", "dumpling",

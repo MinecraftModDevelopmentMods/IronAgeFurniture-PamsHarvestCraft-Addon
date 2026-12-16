@@ -21,7 +21,13 @@ public class HarvestCraftDisplaysTest {
 		assertEquals(Kind.CAKE, HarvestCraftDisplays.classify("carrotcakeitem", false));
 		assertEquals(Kind.CAKE, HarvestCraftDisplays.classify("cheesecake", false));
 		assertEquals(Kind.CAKE, HarvestCraftDisplays.classify("cherrycheesecake", false));
+		assertEquals(Kind.CAKE, HarvestCraftDisplays.classify("pavlovaitem", false));
+		assertEquals(Kind.CAKE, HarvestCraftDisplays.classify("lamingtonitem", false));
 		assertEquals(Kind.DRINK, HarvestCraftDisplays.classify("freshmilkitem", false));
+		assertEquals(Kind.DRINK, HarvestCraftDisplays.classify("bubblywateritem", false));
+		assertEquals(Kind.JAR, HarvestCraftDisplays.classify("soysauceitem", false));
+		assertEquals(Kind.MEAL, HarvestCraftDisplays.classify("butteritem", false));
+		assertEquals(Kind.GRAIN, HarvestCraftDisplays.classify("toastedsesameseedsitem", false));
 		assertEquals(Kind.DRINK, HarvestCraftDisplays.classify("grapejuiceitem", true));
 		assertEquals(Kind.MEAL, HarvestCraftDisplays.classify("fishandchipsitem", true));
 		assertNull(HarvestCraftDisplays.classify("cuttingboarditem", false));
@@ -36,11 +42,13 @@ public class HarvestCraftDisplaysTest {
 
 	@Test
 	public void preparedFoodsHaveIngredientGeometryAndAppropriateCapacities() {
-		String[] names = {"cheesecake", "cheesecakeitem", "cherrycheesecakeitem", "redvelvetcakeitem",
+		String[] names = {"cheesecake", "cheesecakeitem", "cherrycheesecakeitem", "redvelvetcakeitem", "pavlovaitem", "lamingtonitem",
 			"blueberrymuffinitem", "brownieitem", "frosteddonutitem", "pancakesitem", "wafflesitem",
 			"sundayroastitem", "pizzaitem", "chickennoodlesoupitem", "applepieitem", "cheeseburgeritem",
 			"burritoitem", "spagettiitem", "futomakiitem", "pineappleupsidedowncakeitem", "plainyogurtitem",
-			"cherryjellyitem", "grapejuiceitem", "cinnamonrollitem", "croissantitem", "softpretzelitem"};
+			"cherryjellyitem", "grapejuiceitem", "cinnamonrollitem", "croissantitem", "softpretzelitem",
+			"vanillaitem", "pastaitem", "noodlesitem", "butteritem", "bubblywateritem", "soysauceitem",
+			"hoisinsauceitem", "sweetandsoursauceitem", "hotsauceitem", "royaljellyitem"};
 		java.util.Set<String> silhouettes = new java.util.HashSet<>();
 		for (String name : names) {
 			PreparedFoodModel model = PreparedFoodModel.create(name, HarvestCraftDisplays.classify(name, true));

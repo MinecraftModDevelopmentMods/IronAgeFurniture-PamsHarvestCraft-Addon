@@ -39,8 +39,11 @@ separately. Ordinary inventory icons and HarvestCraft recipes are unchanged.
 HarvestCraft's placeable cake items are registered alongside its food-item cake forms. Both use the same two-place whole
 cake layout. Previously stocked rows are kept visible and retrievable when a refined display lowers the new-item capacity;
 they do not lose their contents on reload, and refill follows the new limit.
+Pavlova and lamington use that layout too, even though their item registry names omit "cake".
+Cooking ingredients that HarvestCraft registers as ordinary items, such as butter, pasta, sauces and bubbly water, also
+receive shaped displays rather than falling back to flat item icons.
 
 From the IAF checkout, run `gradlew preparePhase5Eclipse` and select `Phase5-furniture-harvestcraft-client` to test without
 Brewing, or `Phase5-furniture-brewing-harvestcraft-client` to include Brewing. The corresponding server profiles are isolated.
 The automated fixture writes `harvestcraft-display-audit.tsv` with every covered item, layout and capacity, and captures
-ten shelf galleries plus the filled produce racks and barrels in a disposable world.
+thirteen shelf galleries, a whole-cake table preview, and filled produce racks and barrels in a disposable world.

@@ -86,11 +86,14 @@ public final class HarvestCraftDisplays {
 		group(Kind.CORN, "corn");
 		group(Kind.MUSHROOM, "whitemushroom");
 		group(Kind.NUT, "almond cashew chestnut date nutmeg peanut pecan pistachio walnut bean peas soybean coffeebean peppercorn");
-		group(Kind.GRAIN, "barley oats rice rye mustardseeds sesameseeds sunflowerseeds");
+		group(Kind.GRAIN, "barley oats rice rye mustardseeds sesameseeds toastedsesameseeds sunflowerseeds");
 		group(Kind.SPICE, "salt flour cornmeal cocoapowder currypowder garammasala fivespice blackpepper groundcinnamon groundnutmeg raisins honeycomb beeswax waxcomb");
-		group(Kind.DRINK, "freshmilk freshwater coconutmilk soymilk");
-		group(Kind.JAR, "heavycream stock oliveoil sesameoil vinegar mayo mustard ketchup saladdressing");
+		group(Kind.DRINK, "freshmilk freshwater coconutmilk soymilk bubblywater");
+		group(Kind.JAR, "heavycream stock oliveoil sesameoil vinegar mayo mustard ketchup saladdressing vanilla soysauce hoisinsauce sweetandsoursauce hotsauce royaljelly");
 		group(Kind.BOWL, "batter dough");
+		group(Kind.MEAL, "butter pasta noodles");
+		// These placeable cake items omit "cake" from their registry names.
+		group(Kind.CAKE, "pavlova lamington");
 	}
 
 	private HarvestCraftDisplays() { }
