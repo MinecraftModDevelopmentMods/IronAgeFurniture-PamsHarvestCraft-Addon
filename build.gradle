@@ -1,3 +1,4 @@
+import java.security.MessageDigest
 import org.gradle.jvm.toolchain.JvmVendorSpec
 
 plugins {
@@ -34,9 +35,9 @@ tasks.withType(JavaCompile).configureEach {
     options.compilerArgs.addAll(['-proc:none'])
 }
 tasks.withType(Javadoc).configureEach {
-    failOnError = false
     options.encoding = 'UTF-8'
     options.addStringOption('Xdoclint:none', '-quiet')
+    options.addBooleanOption('notimestamp', true)
 }
 tasks.withType(AbstractArchiveTask).configureEach {
     preserveFileTimestamps = false
@@ -81,12 +82,80 @@ repositories {
     maven fg.minecraftLibsMaven
     mavenCentral()
     exclusiveContent {
+        forRepository { maven { url = 'https://maven.moddev.zone/releases' } }
+        filter {
+            includeModule('zone.moddev.mc', 'iron-age-furniture')
+            includeModule('zone.moddev.mc', 'skys-furniture-core')
+        }
+    }
+    exclusiveContent {
         forRepository { maven { url = 'https://cursemaven.com/' } }
         filter { includeGroup('curse.maven') }
     }
 }
 
-// Use the version built by each sibling checkout, even when several patch JARs exist.
+// Check the original bytes before Renamer or any compilation can consume them.
+def verifiedJar = { String name, String coordinate, String sha256, String modId, String version ->
+    def dependency = configurations.detachedConfiguration(dependencies.create(coordinate))
+    dependency.transitive = false
+    def archive = providers.provider { dependency.singleFile }
+    if (name == 'harvestCraft') {
+        archive = providers.gradleProperty('harvestCraftJar').map { file(it) }.orElse(archive)
+    }
+    def verify = tasks.register("verify${name.capitalize()}Fixture") {
+        inputs.file(archive)
+        inputs.property('sha256', sha256)
+        doLast {
+            File jar = archive.get()
+            def digest = MessageDigest.getInstance('SHA-256').digest(jar.bytes).encodeHex().toString()
+            if (!digest.equalsIgnoreCase(sha256)) {
+                throw new GradleException("Unexpected ${name} checksum for ${coordinate}")
+            }
+            new java.util.zip.ZipFile(jar).withCloseable { zip ->
+                def metadata = zip.getInputStream(zip.getEntry('mcmod.info')).withCloseable {
+                    new groovy.json.JsonSlurper().parse(it, 'UTF-8').first()
+                }
+                // HarvestCraft 1.10.2j carries an older version string in mcmod.info.
+                if (metadata.modid != modId || metadata.mcversion != project.minecraft_version ||
+                        (version && metadata.version != version)) {
+                    throw new GradleException("Unexpected mod metadata for ${coordinate}")
+                }
+            }
+        }
+    }
+    files(archive).builtBy(verify)
+}
+
+def core = "zone.moddev.mc:skys-furniture-core:${furniture_core_version}"
+def coreRuntime = verifiedJar('coreRuntime', core, furniture_core_sha256, 'skysfurniturecore', furniture_core_version)
+def coreDevelopment = verifiedJar('coreDevelopment', "${core}:deobf", furniture_core_deobf_sha256,
+        'skysfurniturecore', furniture_core_version)
+def furniture = verifiedJar('furniture', "zone.moddev.mc:iron-age-furniture:${ironagefurniture_version}",
+        ironagefurniture_sha256, 'ironagefurniture', ironagefurniture_version)
+def brewing = verifiedJar('brewing', "curse.maven:ironagebrewing-${ironagebrewing_project_id}:${ironagebrewing_file_id}",
+        ironagebrewing_sha256, 'ironagebrewing', ironagebrewing_version)
+def harvestCraft = verifiedJar('harvestCraft', "curse.maven:pams-harvestcraft-${harvestcraft_project_id}:${harvestcraft_file_id}",
+        harvestcraft_fixture_sha256, 'harvestcraft', null)
+
+// Resolve inherited methods against the original SRG classes while remapping each public JAR.
+def developmentApi = { String taskName, String archiveName, runtime, parents ->
+    def mapped = renamer.classes(taskName) {
+        dependsOn runtime, parents
+        input.set(layout.file(providers.provider { runtime.singleFile }))
+        map.from minecraft.dependency.toSrgFile
+        libraries.setFrom(configurations.runtimeClasspath, parents)
+        reverse = true
+        output.set(layout.buildDirectory.file("mapped-api/${archiveName}-deobf.jar"))
+    }
+    files(mapped.flatMap { it.output }).builtBy(mapped)
+}
+def furnitureApi = developmentApi('mapFurnitureApi', "iron-age-furniture-${ironagefurniture_version}",
+        furniture, coreRuntime)
+def brewingApi = developmentApi('mapBrewingApi', "iron-age-brewing-${ironagebrewing_version}",
+        brewing, files(coreRuntime, furniture))
+
+// Joint development can use the current checkouts without changing the release pins.
+def useSiblings = providers.gradleProperty('useSiblingJars').map { it.toBoolean() }.getOrElse(false)
 def siblingJar = { String path ->
     def directory = layout.projectDirectory.dir(path)
     providers.fileContents(directory.file('gradle.properties')).asText.map { text ->
@@ -96,37 +165,35 @@ def siblingJar = { String path ->
         directory.file("build/libs-dev/${name}").asFile.absolutePath
     }
 }
-def iafJar = providers.gradleProperty('iafDeobfJar').orElse(siblingJar('../../IAF110/IronAgeFurniture'))
-def coreJar = providers.gradleProperty('furnitureCoreDeobfJar').orElse(
-    "../../SkysFurnitureCore110/SkysFurnitureCore/build/libs-dev/skys-furniture-core-${furniture_core_version}-deobf.jar")
-def iabJar = providers.gradleProperty('iabDeobfJar').orElse(siblingJar('../../IAB110/IronAgeBrewing'))
-def harvestCraftOverride = providers.gradleProperty('harvestCraftJar')
-def harvestCraftFixture = configurations.create('harvestCraftFixture') {
-    canBeResolved = true
-    canBeConsumed = false
-    transitive = false
+def developmentOverrides = []
+def compileApi = { String property, String sibling, published ->
+    def override = providers.gradleProperty(property)
+    if (!override.isPresent() && !useSiblings) return published
+    developmentOverrides.add(property)
+    files(override.orElse(siblingJar(sibling)))
 }
-def harvestCraftJar = providers.provider {
-    harvestCraftOverride.isPresent() ? file(harvestCraftOverride.get()) : harvestCraftFixture.singleFile
-}
+def iafJar = compileApi('iafDeobfJar', '../../IAF110/IronAgeFurniture', furnitureApi)
+def coreJar = compileApi('furnitureCoreDeobfJar', '../../SkysFurnitureCore110/SkysFurnitureCore', coreDevelopment)
+def iabJar = compileApi('iabDeobfJar', '../../IAB110/IronAgeBrewing', brewingApi)
 
 dependencies {
     implementation minecraft.dependency("net.minecraftforge:forge:${project.minecraft_version}-${project.forge_version}")
-    compileOnly files(iafJar.map { file(it) })
-    compileOnly files(coreJar.map { file(it) })
-    compileOnly files(iabJar.map { file(it) })
-    add('harvestCraftFixture', 'curse.maven:pams-harvestcraft-221857:2428363')
+    compileOnly iafJar
+    compileOnly coreJar
+    compileOnly iabJar
     testImplementation 'junit:junit:4.13.2'
-    testImplementation files(coreJar.map { file(it) })
+    testImplementation coreJar
 }
 
 tasks.named('processResources', ProcessResources) {
     inputs.property('version', project.version)
+    inputs.property('mcversion', project.minecraft_version)
     filesMatching('mcmod.info') { expand version: project.version, mcversion: project.minecraft_version }
 }
 tasks.named('jar', Jar) {
     archiveClassifier = 'deobf'
     destinationDirectory = layout.buildDirectory.dir('libs-dev')
+    from('LICENSE.md')
     manifest { attributes('Implementation-Title': project.mod_name,
             'Implementation-Version': project.version,
             'Maven-Artifact': "${project.group}:${project.mod_archive_name}:${project.version}") }
@@ -139,22 +206,17 @@ renamer.classes(tasks.named('jar', Jar)) {
 }
 
 tasks.register('verifyDevelopmentDependencies') {
+    dependsOn iafJar, coreJar, iabJar, harvestCraft
     doLast {
-        [coreJar.get(), iafJar.get(), iabJar.get()].each {
-            if (!file(it).isFile()) throw new GradleException("Missing development dependency: ${it}")
+        [coreJar, iafJar, iabJar].each {
+            if (!it.singleFile.isFile()) throw new GradleException("Missing development dependency: ${it.singleFile}")
         }
-        def md = java.security.MessageDigest.getInstance('SHA-256')
-        harvestCraftJar.get().withInputStream { input ->
-            byte[] buffer = new byte[8192]
-            int n
-            while ((n = input.read(buffer)) >= 0) if (n > 0) md.update(buffer, 0, n)
-        }
-        String actual = md.digest().collect { String.format('%02X', it & 0xFF) }.join('')
-        if (!actual.equalsIgnoreCase(project.harvestcraft_fixture_sha256.toString()))
-            throw new GradleException('HarvestCraft fixture checksum mismatch')
     }
 }
 tasks.named('compileJava').configure { dependsOn tasks.named('verifyDevelopmentDependencies') }
+tasks.named('test', Test).configure {
+    inputs.file('gradle.properties')
+}
 
 tasks.register('auditArtifacts') {
     dependsOn tasks.named('renameJar'), tasks.named('sourcesJar'), tasks.named('javadocJar')
@@ -167,29 +229,66 @@ tasks.register('auditArtifacts') {
         ] as Set
         Set<String> actual = (publicDir.listFiles() ?: [] as File[]).findAll { it.isFile() }*.name as Set
         if (actual != expected) throw new GradleException("Unexpected public artifacts: ${actual}")
-        def runtime = new java.util.zip.ZipFile(new File(publicDir,
+        def runtime = new java.util.jar.JarFile(new File(publicDir,
             "${project.mod_archive_name}-${project.mod_version}.jar"))
         try {
             Set<String> names = runtime.entries().collect { it.name } as Set
-            if (!names.contains('zone/moddev/mc/iafphcaddon/IafPhcAddon.class')
-                    || !names.contains('mcmod.info')
-                    || !names.contains('assets/iafphcaddon/textures/blocks/food_white.png'))
-                throw new GradleException('Addon entry point or metadata missing')
-            def material = javax.imageio.ImageIO.read(file('src/main/resources/assets/iafphcaddon/textures/blocks/food_white.png'))
+            String mainClass = 'zone/moddev/mc/iafphcaddon/IafPhcAddon.class'
+            String texture = 'assets/iafphcaddon/textures/blocks/food_white.png'
+            if (!names.containsAll([mainClass, texture, 'mcmod.info', 'LICENSE.md', 'META-INF/MANIFEST.MF'])) {
+                throw new GradleException('Add-on entry point, material, licence or metadata missing')
+            }
+            def attributes = runtime.manifest.mainAttributes
+            if (attributes.getValue('Implementation-Title') != project.mod_name ||
+                    attributes.getValue('Implementation-Version') != project.mod_version ||
+                    attributes.getValue('Maven-Artifact') != "${project.group}:${project.mod_archive_name}:${project.version}") {
+                throw new GradleException('Packaged manifest does not match the add-on coordinates')
+            }
+            def metadata = runtime.getInputStream(runtime.getEntry('mcmod.info')).withCloseable {
+                new groovy.json.JsonSlurper().parse(it, 'UTF-8').first()
+            }
+            if (metadata.modid != project.mod_id || metadata.name != project.mod_name ||
+                    metadata.version != project.mod_version || metadata.mcversion != project.minecraft_version ||
+                    metadata.license != project.mod_license ||
+                    metadata.dependencies != ['skysfurniturecore', 'ironagefurniture', 'harvestcraft']) {
+                throw new GradleException('Packaged add-on metadata does not match the release')
+            }
+            String requirements = "required-after:skysfurniturecore@[${project.furniture_core_version}];" +
+                    "required-after:ironagefurniture@${project.ironagefurniture_version_range};" +
+                    "required-after:harvestcraft;after:ironagebrewing@${project.ironagebrewing_version_range}"
+            String entryPoint = runtime.getInputStream(runtime.getEntry(mainClass)).withCloseable {
+                new String(it.bytes, 'ISO-8859-1')
+            }
+            if (!entryPoint.contains(requirements)) {
+                throw new GradleException("Expected Forge dependencies: ${requirements}")
+            }
+            def material = runtime.getInputStream(runtime.getEntry(texture)).withCloseable {
+                javax.imageio.ImageIO.read(it)
+            }
             if (material == null || material.width != 16 || material.height != 16)
                 throw new GradleException('Food material must support the four vanilla mipmap levels')
-            if (names.any { it.startsWith('zone/moddev/mc/ironagefurniture/')
-                    || it.startsWith('zone/moddev/mc/skysfurniturecore/')
-                    || it.startsWith('zone/moddev/mc/ironagebrewing/')
-                    || it.startsWith('com/pam/') || it.startsWith('assets/harvestcraft/') })
-                throw new GradleException('Parent or HarvestCraft content bundled in addon JAR')
+            def unexpected = names.findAll { path ->
+                !path.endsWith('/') && !(path in [texture, 'mcmod.info', 'LICENSE.md', 'META-INF/MANIFEST.MF']) &&
+                        !(path.startsWith('zone/moddev/mc/iafphcaddon/') && path.endsWith('.class'))
+            }
+            if (unexpected) throw new GradleException("Unexpected files in add-on: ${unexpected.take(5)}")
             runtime.entries().findAll { it.name.endsWith('.class') }.each { entry ->
                 byte[] bytes = runtime.getInputStream(entry).withCloseable { it.readNBytes(8) }
                 int major = ((bytes[6] & 0xFF) << 8) | (bytes[7] & 0xFF)
                 if (major != 52) throw new GradleException("Non-Java-8 class: ${entry.name}")
             }
         } finally { runtime.close() }
-        new groovy.json.JsonSlurper().parse(file('src/main/resources/mcmod.info'))
     }
 }
 tasks.named('check').configure { dependsOn tasks.named('auditArtifacts') }
+
+tasks.register('verifyReleaseCandidate') {
+    group = 'verification'
+    description = 'Checks the packaged add-on against verified public dependencies.'
+    dependsOn tasks.named('check'), tasks.named('build')
+    doLast {
+        if (developmentOverrides) {
+            throw new GradleException("Remove development JAR overrides before release: ${developmentOverrides}")
+        }
+    }
+}

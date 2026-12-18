@@ -1,0 +1,4 @@
+# Keep the two packaged text files byte-identical across checkouts.
+/LICENSE.md text eol=crlf
+/src/main/resources/mcmod.info text eol=lf
+/gradlew text eol=lf

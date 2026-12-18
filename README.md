@@ -1,22 +1,35 @@
 # Iron Age Furniture: Pam's HarvestCraft Add-on
 
-This Minecraft 1.10.2 add-on requires Pam's HarvestCraft and any Iron Age Furniture
-`0.5.x.110021` release. Food displays work without Iron Age Brewing. If Brewing
-is installed, the add-on also registers ingredients and recipes before Brewing
-finalises its catalogue. No HarvestCraft classes, models or artwork are redistributed.
+Display HarvestCraft food and drinks on Iron Age Furniture, stock produce trays and fill barrels with dry goods.
+With Iron Age Brewing installed, you can also use HarvestCraft ingredients in the foudre.
 
-Build with Java 17 and the checked-in Gradle wrapper; output classes target
-Java 8. Build the IAF110 and IAB110 development JARs first. The build reads
-each checkout's version from its own `gradle.properties` file.
-`-PiafDeobfJar=<path>` and `-PiabDeobfJar=<path>` override those locations.
-It verifies HarvestCraft 1.10.2j (CurseForge project 221857, file 2428363)
-as a fixture; `-PharvestCraftJar=<path>` accepts the same verified bytes.
-No dependency is bundled. The optional IAB bridge is loaded only when IAB
-is present.
+See the [player wiki](https://github.com/MinecraftModDevelopmentMods/IronAgeFurniture-PamsHarvestCraft-Addon/wiki)
+for crafting patterns, storage capacities and the brewing cookbook.
 
-Run `gradlew check build javadoc auditArtifacts` to produce and audit the
-runtime, sources and Javadoc JARs. No CurseForge project ID, release or
-public artwork is assigned to this candidate.
+## Installation
+
+For Minecraft 1.10.2 with Forge, install the add-on and these three mods on both the client and the server.
+
+- [Skys Furniture Core](https://www.curseforge.com/minecraft/mc-mods/skysfurniturecore/files/10394577) `0.1.0.110021`
+- [Iron Age Furniture](https://www.curseforge.com/minecraft/mc-mods/ironagefurniture/files/10411113) `0.5.x.110021`
+- [Pam's HarvestCraft](https://www.curseforge.com/minecraft/mc-mods/pams-harvestcraft/files/2428363) `1.10.2j`
+
+[Iron Age Brewing](https://www.curseforge.com/minecraft/mc-mods/ironagebrewing/files/10415730) is optional.
+Use Brewing `0.1.1.110021` with Furniture `0.5.1.110021`. The original Brewing `0.1.0.110021` requires Furniture `0.5.0.110021`.
+
+## Building from source
+
+Run `gradlew clean verifyReleaseCandidate` with Java 17. The wrapper builds Java 8 JARs in `build/libs`,
+runs the tests and checks the packaged mod. Install the JAR without a `-sources` or `-javadoc` suffix.
+
+The build downloads Furniture `0.5.1.110021` and Core `0.1.0.110021` from MMD Maven, and Brewing
+`0.1.1.110021` and HarvestCraft `1.10.2j` from Curse Maven. It checks each file against the SHA-256
+in `gradle.properties`. All four dependencies stay separate from the add-on.
+
+For joint development, build the three sibling projects' development JARs first and run
+`gradlew build -PuseSiblingJars=true`. To override individual locations, use `-PiafDeobfJar=<path>`,
+`-PfurnitureCoreDeobfJar=<path>` or `-PiabDeobfJar=<path>`. Release verification rejects those overrides.
+`-PharvestCraftJar=<path>` can supply a local copy of the exact HarvestCraft file.
 
 ## Furniture displays
 
@@ -34,8 +47,7 @@ ordinary meals, pies, whole cakes and jars. Pizza and large roast platters occup
 places. Drinks retain the eight-place bottle shelf and its picker, including existing apple/grape juice saves.
 Prepared meals and drinks do not go into produce trays or dry-goods barrels.
 
-The prepared-food geometry from the v1.0 donor is split into baked foods, plated meals, containers, pantry ingredients and shared cuboid/colour
-helpers. Pastry folds, crusts, cake layers, frosting, noodles, meat, vegetables and fillings are modelled in 3D. Item icons
+Pastry folds, crusts, cake layers, frosting, noodles, meat, vegetables and fillings are modelled in 3D. Item icons
 are never pasted onto food surfaces. Raw produce can use runtime sprite colours; no HarvestCraft textures or source are
 shipped in the addon. Geometry is cached per item and supplies the interaction bounds, with opaque and glass parts batched
 separately. Ordinary inventory icons and HarvestCraft recipes are unchanged.
