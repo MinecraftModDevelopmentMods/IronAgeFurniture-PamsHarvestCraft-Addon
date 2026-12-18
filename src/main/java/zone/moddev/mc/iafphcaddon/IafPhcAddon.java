@@ -8,7 +8,9 @@ import net.minecraftforge.fml.common.event.FMLInitializationEvent;
 
 @Mod(modid = IafPhcAddon.MODID, name = "Iron Age Furniture: Pam's HarvestCraft Add-on",
 	version = "0.1.0.110021", acceptedMinecraftVersions = "[1.10.2]",
-	dependencies = "required-after:ironagefurniture@[0.5.0.110021,0.6);required-after:harvestcraft;after:ironagebrewing")
+	dependencies = "required-after:skysfurniturecore@[0.1.0.110021];"
+		+ "required-after:ironagefurniture@[0.5.0.110021,0.6);"
+		+ "required-after:harvestcraft;after:ironagebrewing@[0.1.0.110021,0.2)")
 public final class IafPhcAddon {
 	public static final String MODID = "iafphcaddon";
 	@SidedProxy(clientSide = "zone.moddev.mc.iafphcaddon.client.ClientProxy",

@@ -6,6 +6,8 @@
     "version": "${version}",
     "mcversion": "${mcversion}",
     "authorList": ["SkyBlade1978", "FoxNekitsune"],
-    "dependencies": ["ironagefurniture", "harvestcraft"]
+    "license": "LGPL-2.1",
+    "url": "https://github.com/MinecraftModDevelopmentMods/IronAgeFurniture-PamsHarvestCraft-Addon",
+    "dependencies": ["skysfurniturecore", "ironagefurniture", "harvestcraft"]
   }
 ]
