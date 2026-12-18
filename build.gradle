@@ -86,12 +86,20 @@ repositories {
     }
 }
 
-def iafJar = providers.gradleProperty('iafDeobfJar').orElse(
-    "../../IAF110/IronAgeFurniture/build/libs-dev/iron-age-furniture-${ironagefurniture_version}-deobf.jar")
+// Use the version built by each sibling checkout, even when several patch JARs exist.
+def siblingJar = { String path ->
+    def directory = layout.projectDirectory.dir(path)
+    providers.fileContents(directory.file('gradle.properties')).asText.map { text ->
+        def properties = new Properties()
+        properties.load(new StringReader(text))
+        def name = "${properties.mod_archive_name}-${properties.mod_version}-deobf.jar"
+        directory.file("build/libs-dev/${name}").asFile.absolutePath
+    }
+}
+def iafJar = providers.gradleProperty('iafDeobfJar').orElse(siblingJar('../../IAF110/IronAgeFurniture'))
 def coreJar = providers.gradleProperty('furnitureCoreDeobfJar').orElse(
     "../../SkysFurnitureCore110/SkysFurnitureCore/build/libs-dev/skys-furniture-core-${furniture_core_version}-deobf.jar")
-def iabJar = providers.gradleProperty('iabDeobfJar').orElse(
-    '../../IAB110/IronAgeBrewing/build/libs-dev/iron-age-brewing-0.1.0.110021-deobf.jar')
+def iabJar = providers.gradleProperty('iabDeobfJar').orElse(siblingJar('../../IAB110/IronAgeBrewing'))
 def harvestCraftOverride = providers.gradleProperty('harvestCraftJar')
 def harvestCraftFixture = configurations.create('harvestCraftFixture') {
     canBeResolved = true
